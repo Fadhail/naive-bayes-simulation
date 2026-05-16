@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Naive Bayes Classifier 2D Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --panel: rgba(15, 23, 42, 0.82);
+      --panel-2: rgba(15, 23, 42, 0.55);
+      --line: rgba(148, 163, 184, 0.18);
+      --text: #e5eefb;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --rose: #fb7185;
+      --amber: #f59e0b;
+      --blue: #60a5fa;
+      --green: #34d399;
+    }
+
+    html, body {
+      min-height: 100%;
+      background:
+        radial-gradient(circle at top left, rgba(34, 211, 238, 0.18), transparent 26%),
+        radial-gradient(circle at top right, rgba(96, 165, 250, 0.13), transparent 24%),
+        radial-gradient(circle at bottom left, rgba(251, 113, 133, 0.10), transparent 22%),
+        linear-gradient(180deg, #020617 0%, #050816 35%, #030712 100%);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    .glass {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.68));
+      border: 1px solid var(--line);
+      box-shadow: 0 20px 80px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(18px);
+    }
+
+    .soft-grid {
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.85), rgba(0,0,0,0.2));
+    }
+
+    .btn {
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-active {
+      border-color: rgba(34, 211, 238, 0.55) !important;
+      background: rgba(34, 211, 238, 0.12) !important;
+      color: #dffcff !important;
+    }
+
+    .class-pill {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .class-pill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.14), transparent 55%);
+      pointer-events: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .monospace-kpi {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .fade-in {
+      animation: fadeIn 0.45s ease both;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    ::selection {
+      background: rgba(34, 211, 238, 0.28);
+      color: white;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <section class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+      <div class="max-w-3xl">
+        <p class="mb-2 inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-cyan-200">
+          Naive Bayes 2D Simulator
+        </p>
+        <h1 class="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl">
+          Visualisasi interaktif klasifikasi dengan prior, likelihood, dan posterior.
+        </h1>
+        <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300 sm:text-base">
+          Tambahkan titik latih ke kelas merah atau biru, lalu masuk ke mode prediksi untuk melihat bagaimana Gaussian Naive Bayes menghitung probabilitas pada koordinat X, Y secara manual.
+        </p>
+      </div>
+      <div class="grid grid-cols-3 gap-3 sm:min-w-[360px]">
+        <div class="glass rounded-2xl px-4 py-3">
+          <div class="text-xs uppercase tracking-[0.18em] text-slate-400">Total Data</div>
+          <div id="totalCount" class="monospace-kpi mt-2 text-2xl font-bold text-white">0</div>
+        </div>
+        <div class="glass rounded-2xl px-4 py-3">
+          <div class="text-xs uppercase tracking-[0.18em] text-slate-400">Mode</div>
+          <div id="modeLabel" class="mt-2 text-base font-semibold text-cyan-200">Tambah Data</div>
+        </div>
+        <div class="glass rounded-2xl px-4 py-3">
+          <div class="text-xs uppercase tracking-[0.18em] text-slate-400">Prediksi</div>
+          <div id="predLabel" class="mt-2 text-base font-semibold text-slate-300">Belum ada</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid gap-5 xl:grid-cols-[1.7fr_0.9fr]">
+      <div class="glass rounded-3xl p-4 sm:p-5">
+        <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 class="font-display text-xl font-bold text-white">Bidang 2D</h2>
+            <p class="mt-1 text-sm text-slate-400">Klik canvas untuk menambah data atau menguji titik baru.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="modeAddBtn" class="btn btn-active rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2 text-sm font-semibold text-slate-100">Tambah Data</button>
+            <button id="modeTestBtn" class="btn rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2 text-sm font-semibold text-slate-300">Test Prediksi</button>
+            <button id="randomBtn" class="btn rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-200">Generate Random Data</button>
+            <button id="resetBtn" class="btn rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-200">Reset Data</button>
+          </div>
+        </div>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <button id="classASelect" class="class-pill btn btn-active flex items-center justify-between rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-left">
+            <span>
+              <span class="block text-xs uppercase tracking-[0.2em] text-rose-200/75">Kelas A</span>
+              <span class="block text-base font-semibold text-white">Merah</span>
+            </span>
+            <span class="h-3 w-3 rounded-full bg-rose-400 shadow-[0_0_18px_rgba(251,113,133,0.8)]"></span>
+          </button>
+          <button id="classBSelect" class="class-pill btn flex items-center justify-between rounded-2xl border border-sky-400/30 bg-sky-500/10 px-4 py-3 text-left">
+            <span>
+              <span class="block text-xs uppercase tracking-[0.2em] text-sky-200/75">Kelas B</span>
+              <span class="block text-base font-semibold text-white">Biru</span>
+            </span>
+            <span class="h-3 w-3 rounded-full bg-sky-400 shadow-[0_0_18px_rgba(96,165,250,0.8)]"></span>
+          </button>
+        </div>
+
+        <div class="mt-4 overflow-hidden rounded-3xl border border-slate-700/80 bg-slate-950/70">
+          <div class="relative h-[520px] w-full sm:h-[600px] lg:h-[680px]">
+            <div class="soft-grid pointer-events-none absolute inset-0 opacity-35"></div>
+            <canvas id="plotCanvas" aria-label="Canvas visualisasi Naive Bayes"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <aside class="flex flex-col gap-5">
+        <div class="glass rounded-3xl p-5">
+          <div class="mb-4 flex items-center justify-between">
+            <h3 class="font-display text-lg font-bold text-white">Hasil Prediksi</h3>
+            <span class="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-200">Real-time</span>
+          </div>
+          <div class="space-y-3">
+            <div class="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-4">
+              <div class="flex items-center justify-between text-sm text-slate-300">
+                <span>Kelas A - Merah</span>
+                <span id="probA" class="monospace-kpi font-bold text-white">--%</span>
+              </div>
+              <div class="mt-2 h-2 rounded-full bg-slate-800">
+                <div id="barA" class="h-2 rounded-full bg-gradient-to-r from-rose-400 to-rose-500" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="rounded-2xl border border-sky-400/20 bg-sky-500/10 p-4">
+              <div class="flex items-center justify-between text-sm text-slate-300">
+                <span>Kelas B - Biru</span>
+                <span id="probB" class="monospace-kpi font-bold text-white">--%</span>
+              </div>
+              <div class="mt-2 h-2 rounded-full bg-slate-800">
+                <div id="barB" class="h-2 rounded-full bg-gradient-to-r from-sky-400 to-sky-500" style="width: 0%"></div>
+              </div>
+            </div>
+            <div id="predictionText" class="rounded-2xl border border-slate-700 bg-slate-900/70 p-4 text-sm leading-6 text-slate-300">
+              Klik pada canvas dalam mode <span class="font-semibold text-cyan-200">Test Prediksi</span> untuk menghitung probabilitas posterior.
+            </div>
+          </div>
+        </div>
+
+        <div class="glass rounded-3xl p-5">
+          <div class="mb-4 flex items-center justify-between">
+            <h3 class="font-display text-lg font-bold text-white">Statistik Model</h3>
+            <span class="text-xs text-slate-400">Gaussian NB</span>
+          </div>
+          <div class="space-y-4 text-sm">
+            <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+              <div class="mb-2 flex items-center justify-between text-slate-400">
+                <span>Kelas A - Merah</span>
+                <span id="countA" class="monospace-kpi text-white">0</span>
+              </div>
+              <div id="statsA" class="space-y-1 text-slate-300"></div>
+            </div>
+            <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+              <div class="mb-2 flex items-center justify-between text-slate-400">
+                <span>Kelas B - Biru</span>
+                <span id="countB" class="monospace-kpi text-white">0</span>
+              </div>
+              <div id="statsB" class="space-y-1 text-slate-300"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="glass mt-5 rounded-3xl p-5 sm:p-6">
+      <h3 class="font-display text-lg font-bold text-white">Cara kerja Naive Bayes di simulasi ini</h3>
+      <div class="mt-3 grid gap-4 md:grid-cols-3">
+        <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+          <div class="text-xs uppercase tracking-[0.2em] text-cyan-200">Prior</div>
+          <p class="mt-2 text-sm leading-6 text-slate-300">
+            Prior dihitung dari proporsi jumlah titik tiap kelas. Jika Kelas A punya data lebih banyak, prior A akan lebih besar.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+          <div class="text-xs uppercase tracking-[0.2em] text-rose-200">Likelihood</div>
+          <p class="mt-2 text-sm leading-6 text-slate-300">
+            Untuk titik $(x, y)$, sistem menghitung peluang $x$ dan $y$ memakai Gaussian berdasarkan mean dan variance kelas tersebut.
+          </p>
+        </div>
+        <div class="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+          <div class="text-xs uppercase tracking-[0.2em] text-amber-200">Posterior</div>
+          <p class="mt-2 text-sm leading-6 text-slate-300">
+            Posterior = Prior × Likelihood. Kelas dengan posterior terbesar dipilih sebagai hasil prediksi dan ditampilkan sebagai wilayah keputusan pada canvas.
+          </p>
+        </div>
+      </div>
+      <p class="mt-4 text-sm leading-6 text-slate-400">
+        Semakin dekat titik baru ke pusat sebaran sebuah kelas dan semakin sesuai penyebarannya, semakin besar posterior kelas itu. Di visualisasi ini, area latar yang lebih merah atau biru memperlihatkan decision boundary berdasarkan model yang sedang terbentuk.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('plotCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const modeAddBtn = document.getElementById('modeAddBtn');
+    const modeTestBtn = document.getElementById('modeTestBtn');
+    const classASelect = document.getElementById('classASelect');
+    const classBSelect = document.getElementById('classBSelect');
+    const randomBtn = document.getElementById('randomBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const totalCountEl = document.getElementById('totalCount');
+    const modeLabelEl = document.getElementById('modeLabel');
+    const predLabelEl = document.getElementById('predLabel');
+    const probAEl = document.getElementById('probA');
+    const probBEl = document.getElementById('probB');
+    const barAEl = document.getElementById('barA');
+    const barBEl = document.getElementById('barB');
+    const predictionTextEl = document.getElementById('predictionText');
+    const countAEl = document.getElementById('countA');
+    const countBEl = document.getElementById('countB');
+    const statsAEl = document.getElementById('statsA');
+    const statsBEl = document.getElementById('statsB');
+
+    const state = {
+      mode: 'add',
+      selectedClass: 'A',
+      points: [],
+      lastPrediction: null,
+      width: 0,
+      height: 0,
+      dpr: window.devicePixelRatio || 1,
+    };
+
+    const COLORS = {
+      A: { fill: 'rgba(251, 113, 133, 0.92)', glow: 'rgba(251, 113, 133, 0.35)', panel: 'rgba(251, 113, 133, 0.12)', accent: '#fb7185' },
+      B: { fill: 'rgba(96, 165, 250, 0.92)', glow: 'rgba(96, 165, 250, 0.35)', panel: 'rgba(96, 165, 250, 0.12)', accent: '#60a5fa' },
+    };
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      state.width = Math.max(1, Math.floor(rect.width));
+      state.height = Math.max(1, Math.floor(rect.height));
+      state.dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(rect.width * state.dpr);
+      canvas.height = Math.floor(rect.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      render();
+    }
+
+    function addPoint(x, y, klass, isTest = false) {
+      state.points.push({ x, y, klass, isTest });
+      if (!isTest) {
+        state.lastPrediction = null;
+      }
+      updateUI();
+      render();
+    }
+
+    function resetData() {
+      state.points = [];
+      state.lastPrediction = null;
+      updateUI();
+      render();
+      setPredictionDisplay(null);
+    }
+
+    function randBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function gaussianRandom(mean, stdDev) {
+      let u = 0;
+      let v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      return mean + z * stdDev;
+    }
+
+    function generateRandomData() {
+      resetData();
+      const centers = {
+        A: { x: 28, y: 68, spread: 10 },
+        B: { x: 72, y: 32, spread: 11 },
+      };
+
+      for (let i = 0; i < 18; i++) {
+        state.points.push({
+          x: clamp(gaussianRandom(centers.A.x, centers.A.spread), 4, 96),
+          y: clamp(gaussianRandom(centers.A.y, centers.A.spread), 4, 96),
+          klass: 'A',
+          isTest: false,
+        });
+      }
+
+      for (let i = 0; i < 18; i++) {
+        state.points.push({
+          x: clamp(gaussianRandom(centers.B.x, centers.B.spread), 4, 96),
+          y: clamp(gaussianRandom(centers.B.y, centers.B.spread), 4, 96),
+          klass: 'B',
+          isTest: false,
+        });
+      }
+
+      updateUI();
+      render();
+      setPredictionDisplay(null);
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function getClassPoints(klass) {
+      return state.points.filter(point => point.klass === klass && !point.isTest);
+    }
+
+    function calculateStats(klass) {
+      const points = getClassPoints(klass);
+      const count = points.length;
+      if (!count) {
+        return {
+          count,
+          prior: 0,
+          meanX: 0,
+          meanY: 0,
+          varianceX: 1,
+          varianceY: 1,
+        };
+      }
+
+      const meanX = points.reduce((sum, point) => sum + point.x, 0) / count;
+      const meanY = points.reduce((sum, point) => sum + point.y, 0) / count;
+      const varianceX = points.reduce((sum, point) => sum + Math.pow(point.x - meanX, 2), 0) / count;
+      const varianceY = points.reduce((sum, point) => sum + Math.pow(point.y - meanY, 2), 0) / count;
+      const total = Math.max(1, getClassPoints('A').length + getClassPoints('B').length);
+
+      return {
+        count,
+        prior: count / total,
+        meanX,
+        meanY,
+        varianceX: Math.max(varianceX, 10),
+        varianceY: Math.max(varianceY, 10),
+      };
+    }
+
+    function gaussianPdf(value, mean, variance) {
+      const safeVariance = Math.max(variance, 1e-3);
+      const denom = Math.sqrt(2 * Math.PI * safeVariance);
+      const exponent = -Math.pow(value - mean, 2) / (2 * safeVariance);
+      return (1 / denom) * Math.exp(exponent);
+    }
+
+    function scoreClass(point, stats) {
+      if (!stats.count) {
+        return Number.NEGATIVE_INFINITY;
+      }
+      const pX = gaussianPdf(point.x, stats.meanX, stats.varianceX);
+      const pY = gaussianPdf(point.y, stats.meanY, stats.varianceY);
+      const prior = Math.max(stats.prior, 1e-12);
+      return Math.log(prior) + Math.log(Math.max(pX, 1e-12)) + Math.log(Math.max(pY, 1e-12));
+    }
+
+    function predict(point) {
+      const statsA = calculateStats('A');
+      const statsB = calculateStats('B');
+      const scoreA = scoreClass(point, statsA);
+      const scoreB = scoreClass(point, statsB);
+
+      if (!isFinite(scoreA) && !isFinite(scoreB)) {
+        return null;
+      }
+      if (!isFinite(scoreA)) {
+        return { winner: 'B', probA: 0, probB: 1, scoreA, scoreB, statsA, statsB };
+      }
+      if (!isFinite(scoreB)) {
+        return { winner: 'A', probA: 1, probB: 0, scoreA, scoreB, statsA, statsB };
+      }
+
+      const maxScore = Math.max(scoreA, scoreB);
+      const expA = Math.exp(scoreA - maxScore);
+      const expB = Math.exp(scoreB - maxScore);
+      const sum = expA + expB;
+      const probA = expA / sum;
+      const probB = expB / sum;
+      return {
+        winner: probA >= probB ? 'A' : 'B',
+        probA,
+        probB,
+        scoreA,
+        scoreB,
+        statsA,
+        statsB,
+      };
+    }
+
+    function setPredictionDisplay(result, point = null) {
+      if (!result) {
+        probAEl.textContent = '--%';
+        probBEl.textContent = '--%';
+        barAEl.style.width = '0%';
+        barBEl.style.width = '0%';
+        predLabelEl.textContent = state.mode === 'test' ? 'Klik titik uji' : 'Tambah data';
+        predictionTextEl.innerHTML = 'Klik pada canvas dalam mode <span class="font-semibold text-cyan-200">Test Prediksi</span> untuk menghitung probabilitas posterior.';
+        return;
+      }
+
+      const aPct = (result.probA * 100);
+      const bPct = (result.probB * 100);
+      probAEl.textContent = `${aPct.toFixed(1)}%`;
+      probBEl.textContent = `${bPct.toFixed(1)}%`;
+      barAEl.style.width = `${Math.max(4, aPct)}%`;
+      barBEl.style.width = `${Math.max(4, bPct)}%`;
+      predLabelEl.textContent = result.winner === 'A' ? 'Kelas A' : 'Kelas B';
+      const xText = point ? point.x.toFixed(1) : '-';
+      const yText = point ? point.y.toFixed(1) : '-';
+      predictionTextEl.innerHTML = `
+        Titik uji pada <span class="font-semibold text-white">(${xText}, ${yText})</span> diprediksi sebagai
+        <span class="font-semibold ${result.winner === 'A' ? 'text-rose-200' : 'text-sky-200'}">Kelas ${result.winner}</span>.
+        Posterior diperoleh dari prior dan likelihood masing-masing kelas.
+      `;
+    }
+
+    function updateUI() {
+      const total = getClassPoints('A').length + getClassPoints('B').length;
+      const statsA = calculateStats('A');
+      const statsB = calculateStats('B');
+
+      totalCountEl.textContent = total;
+      countAEl.textContent = statsA.count;
+      countBEl.textContent = statsB.count;
+      modeLabelEl.textContent = state.mode === 'add' ? 'Tambah Data' : 'Test Prediksi';
+      classASelect.classList.toggle('btn-active', state.selectedClass === 'A');
+      classBSelect.classList.toggle('btn-active', state.selectedClass === 'B');
+      modeAddBtn.classList.toggle('btn-active', state.mode === 'add');
+      modeTestBtn.classList.toggle('btn-active', state.mode === 'test');
+
+      statsAEl.innerHTML = `
+        <div>Prior: <span class="monospace-kpi text-white">${(statsA.prior * 100).toFixed(1)}%</span></div>
+        <div>Mean X/Y: <span class="monospace-kpi text-white">${statsA.meanX.toFixed(1)}, ${statsA.meanY.toFixed(1)}</span></div>
+        <div>Variance X/Y: <span class="monospace-kpi text-white">${statsA.varianceX.toFixed(1)}, ${statsA.varianceY.toFixed(1)}</span></div>
+      `;
+
+      statsBEl.innerHTML = `
+        <div>Prior: <span class="monospace-kpi text-white">${(statsB.prior * 100).toFixed(1)}%</span></div>
+        <div>Mean X/Y: <span class="monospace-kpi text-white">${statsB.meanX.toFixed(1)}, ${statsB.meanY.toFixed(1)}</span></div>
+        <div>Variance X/Y: <span class="monospace-kpi text-white">${statsB.varianceX.toFixed(1)}, ${statsB.varianceY.toFixed(1)}</span></div>
+      `;
+
+      if (state.lastPrediction) {
+        setPredictionDisplay(state.lastPrediction.result, state.lastPrediction.point);
+      }
+    }
+
+    function toCanvasPoint(evt) {
+      const rect = canvas.getBoundingClientRect();
+      const x = ((evt.clientX - rect.left) / rect.width) * 100;
+      const y = ((evt.clientY - rect.top) / rect.height) * 100;
+      return {
+        x: clamp(x, 0, 100),
+        y: clamp(y, 0, 100),
+      };
+    }
+
+    function renderGrid(ctx2d, width, height, statsA, statsB) {
+      const step = 4;
+      for (let x = 0; x < 100; x += step) {
+        for (let y = 0; y < 100; y += step) {
+          const samplePoint = { x: x + step / 2, y: y + step / 2 };
+          const result = predict(samplePoint);
+          if (!result) continue;
+          const alpha = result.winner === 'A' ? 0.13 : 0.13;
+          const base = result.winner === 'A' ? COLORS.A.accent : COLORS.B.accent;
+          ctx2d.fillStyle = hexToRgba(base, alpha);
+          ctx2d.fillRect((x / 100) * width, (y / 100) * height, (step / 100) * width + 1, (step / 100) * height + 1);
+        }
+      }
+    }
+
+    function hexToRgba(hex, alpha) {
+      const normalized = hex.replace('#', '');
+      const value = normalized.length === 3
+        ? normalized.split('').map(ch => ch + ch).join('')
+        : normalized;
+      const num = parseInt(value, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function drawAxes(ctx2d, width, height) {
+      ctx2d.save();
+      ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx2d.lineWidth = 1;
+
+      const midX = width / 2;
+      const midY = height / 2;
+      ctx2d.beginPath();
+      ctx2d.moveTo(midX, 0);
+      ctx2d.lineTo(midX, height);
+      ctx2d.stroke();
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, midY);
+      ctx2d.lineTo(width, midY);
+      ctx2d.stroke();
+
+      ctx2d.fillStyle = 'rgba(226, 232, 240, 0.72)';
+      ctx2d.font = '12px Inter, sans-serif';
+      ctx2d.fillText('Y', midX + 8, 16);
+      ctx2d.fillText('X', width - 18, midY - 8);
+
+      ctx2d.fillStyle = 'rgba(148, 163, 184, 0.45)';
+      for (let i = 0; i <= 10; i++) {
+        const tx = (i / 10) * width;
+        const ty = (i / 10) * height;
+        ctx2d.fillRect(tx, midY - 4, 1, 8);
+        ctx2d.fillRect(midX - 4, ty, 8, 1);
+      }
+      ctx2d.restore();
+    }
+
+    function drawPoints(ctx2d, width, height) {
+      const points = state.points;
+      for (const point of points) {
+        const px = (point.x / 100) * width;
+        const py = (point.y / 100) * height;
+        const radius = point.isTest ? 8 : 6;
+        const color = COLORS[point.klass].accent;
+
+        ctx2d.save();
+        ctx2d.shadowBlur = point.isTest ? 24 : 16;
+        ctx2d.shadowColor = COLORS[point.klass].glow;
+        ctx2d.fillStyle = color;
+        ctx2d.beginPath();
+        ctx2d.arc(px, py, radius, 0, Math.PI * 2);
+        ctx2d.fill();
+
+        ctx2d.shadowBlur = 0;
+        ctx2d.strokeStyle = 'rgba(15, 23, 42, 0.95)';
+        ctx2d.lineWidth = 2;
+        ctx2d.stroke();
+
+        if (point.isTest) {
+          ctx2d.strokeStyle = 'rgba(255,255,255,0.65)';
+          ctx2d.lineWidth = 1;
+          ctx2d.beginPath();
+          ctx2d.arc(px, py, radius + 7, 0, Math.PI * 2);
+          ctx2d.stroke();
+        }
+        ctx2d.restore();
+      }
+    }
+
+    function drawBoundaryMarker(ctx2d, width, height) {
+      if (!state.lastPrediction) return;
+      const point = state.lastPrediction.point;
+      const px = (point.x / 100) * width;
+      const py = (point.y / 100) * height;
+      ctx2d.save();
+      ctx2d.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx2d.setLineDash([8, 6]);
+      ctx2d.beginPath();
+      ctx2d.arc(px, py, 14, 0, Math.PI * 2);
+      ctx2d.stroke();
+      ctx2d.restore();
+    }
+
+    function drawLegend(ctx2d, width, height) {
+      const pad = 14;
+      const boxW = 170;
+      const boxH = 62;
+      ctx2d.save();
+      ctx2d.fillStyle = 'rgba(2, 6, 23, 0.55)';
+      ctx2d.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+      roundRect(ctx2d, pad, pad, boxW, boxH, 16);
+      ctx2d.fill();
+      ctx2d.stroke();
+
+      ctx2d.font = '600 12px Inter, sans-serif';
+      ctx2d.fillStyle = 'rgba(226, 232, 240, 0.92)';
+      ctx2d.fillText('Decision Boundary', pad + 16, pad + 22);
+
+      ctx2d.fillStyle = 'rgba(251, 113, 133, 0.65)';
+      ctx2d.fillRect(pad + 16, pad + 31, 20, 10);
+      ctx2d.fillStyle = 'rgba(226, 232, 240, 0.8)';
+      ctx2d.fillText('Kelas A', pad + 46, pad + 40);
+
+      ctx2d.fillStyle = 'rgba(96, 165, 250, 0.65)';
+      ctx2d.fillRect(pad + 16, pad + 46, 20, 10);
+      ctx2d.fillStyle = 'rgba(226, 232, 240, 0.8)';
+      ctx2d.fillText('Kelas B', pad + 46, pad + 55);
+      ctx2d.restore();
+    }
+
+    function roundRect(ctx2d, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx2d.beginPath();
+      ctx2d.moveTo(x + radius, y);
+      ctx2d.arcTo(x + w, y, x + w, y + h, radius);
+      ctx2d.arcTo(x + w, y + h, x, y + h, radius);
+      ctx2d.arcTo(x, y + h, x, y, radius);
+      ctx2d.arcTo(x, y, x + w, y, radius);
+      ctx2d.closePath();
+    }
+
+    function render() {
+      const width = state.width;
+      const height = state.height;
+      if (!width || !height) return;
+
+      ctx.clearRect(0, 0, width, height);
+      const statsA = calculateStats('A');
+      const statsB = calculateStats('B');
+
+      if (statsA.count || statsB.count) {
+        renderGrid(ctx, width, height, statsA, statsB);
+      } else {
+        const gradient = ctx.createLinearGradient(0, 0, width, height);
+        gradient.addColorStop(0, 'rgba(251, 113, 133, 0.05)');
+        gradient.addColorStop(1, 'rgba(96, 165, 250, 0.05)');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      drawAxes(ctx, width, height);
+      drawPoints(ctx, width, height);
+      drawBoundaryMarker(ctx, width, height);
+      drawLegend(ctx, width, height);
+
+      if (!statsA.count && !statsB.count) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+        ctx.font = '600 16px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Generate data awal untuk mulai simulasi', width / 2, height / 2 - 8);
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+        ctx.font = '400 13px Inter, sans-serif';
+        ctx.fillText('Klik mode Tambah Data lalu letakkan titik pada bidang 2D.', width / 2, height / 2 + 16);
+        ctx.restore();
+      }
+    }
+
+    function handleCanvasClick(event) {
+      const point = toCanvasPoint(event);
+      if (state.mode === 'add') {
+        addPoint(point.x, point.y, state.selectedClass, false);
+        return;
+      }
+
+      const testPoint = { x: point.x, y: point.y, klass: 'A', isTest: true };
+      const result = predict(testPoint);
+      if (!result) {
+        setPredictionDisplay(null);
+        return;
+      }
+
+      state.points = state.points.filter(existing => !existing.isTest);
+      state.points.push(testPoint);
+      state.lastPrediction = { result, point: testPoint };
+      updateUI();
+      render();
+      setPredictionDisplay(result, testPoint);
+    }
+
+    modeAddBtn.addEventListener('click', () => {
+      state.mode = 'add';
+      state.points = state.points.filter(point => !point.isTest);
+      state.lastPrediction = null;
+      updateUI();
+      render();
+      setPredictionDisplay(null);
+    });
+
+    modeTestBtn.addEventListener('click', () => {
+      state.mode = 'test';
+      state.points = state.points.filter(point => !point.isTest);
+      state.lastPrediction = null;
+      updateUI();
+      render();
+      setPredictionDisplay(null);
+    });
+
+    classASelect.addEventListener('click', () => {
+      state.selectedClass = 'A';
+      updateUI();
+    });
+
+    classBSelect.addEventListener('click', () => {
+      state.selectedClass = 'B';
+      updateUI();
+    });
+
+    randomBtn.addEventListener('click', generateRandomData);
+    resetBtn.addEventListener('click', resetData);
+    canvas.addEventListener('click', handleCanvasClick);
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', resizeCanvas);
+
+    resizeCanvas();
+    generateRandomData();
+  </script>
+</body>
+</html>
